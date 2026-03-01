@@ -557,6 +557,11 @@
                             empList.api().ajax.reload();
                             $('#myModal').modal('toggle');
                         }
+                        else if (response.response === 'max_in_time_exceeded') {
+                            $('#name_status').addClass('validate_data');
+                            $('#name_status').html(response.message || 'Login time is closed for today.');
+                            $('#name_status').fadeIn().fadeOut(3000);
+                        }
                         else {
                             $('#name_status').addClass('validate_data');
                             $('#name_status').html("Invalid password. Please try again.");

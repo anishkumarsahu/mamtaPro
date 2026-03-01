@@ -645,7 +645,14 @@ def login_post_api(request):
             attend = EmployeeAttendance.objects.select_related().get(employeeID_id=int(loginEmpID),
                                                                      attendanceDate=datetime.today().date(),
                                                                      employeeID__password__exact=loginPassword)
-            attend.loginTime = datetime.now().time()
+            current_time = datetime.now().time()
+            if attend.employeeID and attend.employeeID.maxInTime and current_time > attend.employeeID.maxInTime:
+                return JsonResponse({
+                    'response': 'max_in_time_exceeded',
+                    'message': 'Login time is closed for today. Please contact admin.'
+                }, safe=False)
+
+            attend.loginTime = current_time
             attend.loginRemark = loginRemark
             attend.loginSystemID_id = request.user.pk
 

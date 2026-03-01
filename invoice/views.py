@@ -3905,6 +3905,147 @@ def generate_order_time_slot_admin_excel(request):
     return response
 
 
+def generate_order_type_count_admin_excel(request):
+    import openpyxl
+    from openpyxl.utils import get_column_letter
+    from openpyxl.styles import Font, Alignment
+
+    startDate = request.GET.get('startDate')     # DD/MM/YYYY
+    endDate = request.GET.get('endDate')         # DD/MM/YYYY
+    staff_filter = request.GET.get('staff', 'all')
+
+    # Convert dates
+    f_startDate = datetime.strptime(startDate, '%d/%m/%Y')
+    f_endDate = datetime.strptime(endDate, '%d/%m/%Y')
+
+    staff = StaffUser.objects.filter(
+        isDeleted=False,
+        staffTypeID__name__icontains="Order Team"
+    ).order_by('name')
+
+    if staff_filter != 'all':
+        staff = staff.filter(pk=int(staff_filter))
+
+    time_slots = [
+        ("00:00", "09:00", "0 a.m - 9 a.m"),
+        ("09:00", "11:00", "9 a.m - 11 a.m"),
+        ("11:00", "13:00", "11.00 a.m - 1 p.m"),
+        ("13:00", "15:00", "1.00 p.m - 3 p.m"),
+        ("15:00", "17:00", "3.00 p.m - 5 p.m"),
+        ("17:00", "19:00", "5.00 p.m - 7 p.m"),
+        ("19:00", "23:59", "7 p.m - 12 a.m"),
+    ]
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Order Type Summary"
+
+    # Heading
+    total_columns = 2 + (len(time_slots) * 3)
+    end_col = get_column_letter(total_columns)
+    ws.merge_cells("A1:{}1".format(end_col))
+    ws["A1"] = "Report from " + str(startDate) + " to " + str(endDate)
+    ws["A1"].font = Font(size=14, bold=True)
+    ws["A1"].alignment = Alignment(horizontal="center")
+
+    # Header rows
+    ws.cell(row=2, column=1, value="Employee Name")
+    ws.merge_cells(start_row=2, start_column=1, end_row=3, end_column=1)
+    ws.cell(row=2, column=2, value="Total Orders")
+    ws.merge_cells(start_row=2, start_column=2, end_row=3, end_column=2)
+
+    col_idx = 3
+    for _start_t, _end_t, label in time_slots:
+        ws.cell(row=2, column=col_idx, value=label)
+        ws.merge_cells(start_row=2, start_column=col_idx, end_row=2, end_column=col_idx + 2)
+        ws.cell(row=3, column=col_idx, value="Field Visit")
+        ws.cell(row=3, column=col_idx + 1, value="Telephonic Order By Customer")
+        ws.cell(row=3, column=col_idx + 2, value="Telephonic Order By Myself")
+        col_idx += 3
+
+    for c in range(1, total_columns + 1):
+        ws.cell(row=2, column=c).font = Font(bold=True)
+        ws.cell(row=2, column=c).alignment = Alignment(horizontal="center", vertical="center")
+        ws.cell(row=3, column=c).font = Font(bold=True)
+        ws.cell(row=3, column=c).alignment = Alignment(horizontal="center", vertical="center")
+
+    # MAIN EMPLOYEE LOOP
+    for s in staff:
+        total_orders = TakeOrder.objects.filter(
+            datetime__gte=f_startDate,
+            datetime__lte=f_endDate + timedelta(days=1),
+            isDeleted=False,
+            orderTakenBy_id=s.id
+        ).exclude(datetime__lt=last_3_month_date).count()
+
+        row = [s.name, total_orders]
+
+        # SLOT LOOP
+        for start_t, end_t, _label in time_slots:
+            slot_field_visit = 0
+            slot_telephonic_customer = 0
+            slot_telephonic_myself = 0
+            cur_date = f_startDate
+
+            # DATE LOOP — COUNT EXACTLY PER DAY
+            while cur_date <= f_endDate:
+                day_str = cur_date.strftime("%Y-%m-%d")
+                sdt = datetime.strptime(str(day_str) + " " + str(start_t), "%Y-%m-%d %H:%M")
+                edt = datetime.strptime(str(day_str) + " " + str(end_t), "%Y-%m-%d %H:%M")
+
+                day_field_visit = TakeOrder.objects.filter(
+                    datetime__gte=sdt,
+                    datetime__lt=edt,
+                    isDeleted=False,
+                    orderTakenBy_id=s.id,
+                    orderTakenFrom__iexact='Field Visit'
+                ).exclude(datetime__lt=last_3_month_date).count()
+
+                day_telephonic_customer = TakeOrder.objects.filter(
+                    datetime__gte=sdt,
+                    datetime__lt=edt,
+                    isDeleted=False,
+                    orderTakenBy_id=s.id,
+                    orderTakenFrom__iexact='Telephonic Order By Customer'
+                ).exclude(datetime__lt=last_3_month_date).count()
+
+                day_telephonic_myself = TakeOrder.objects.filter(
+                    datetime__gte=sdt,
+                    datetime__lt=edt,
+                    isDeleted=False,
+                    orderTakenBy_id=s.id
+                ).filter(
+                    Q(orderTakenFrom__iexact='Telephonic Order By Myself') |
+                    Q(orderTakenFrom__iexact='Telephonic')
+                ).exclude(datetime__lt=last_3_month_date).count()
+
+                slot_field_visit += day_field_visit
+                slot_telephonic_customer += day_telephonic_customer
+                slot_telephonic_myself += day_telephonic_myself
+                cur_date += timedelta(days=1)
+
+            row.extend([slot_field_visit, slot_telephonic_customer, slot_telephonic_myself])
+
+        ws.append(row)
+
+    # Auto column width
+    for col in ws.columns:
+        max_len = 0
+        col_letter = get_column_letter(col[0].column)
+        for cell in col:
+            if cell.value:
+                max_len = max(max_len, len(str(cell.value)))
+        ws.column_dimensions[col_letter].width = max_len + 4
+
+    # Return Excel
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response['Content-Disposition'] = "attachment; filename=order_type_summary.xlsx"
+    wb.save(response)
+    return response
+
+
 def generate_supplier_collection_excel(request):
     import openpyxl
     from openpyxl.utils import get_column_letter

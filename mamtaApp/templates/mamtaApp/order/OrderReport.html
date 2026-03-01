@@ -109,6 +109,9 @@
                         <a href="#" id="reportUrlDownloadExcel" style="background-color: #3fb578ff;color: white;" type="button" class="btn  waves-effect "
                             onclick="downloadReportsExcel()">Download Report Excel
             </a>
+                        <a href="#" id="reportUrlDownloadTypeExcel" style="background-color: #0e4220;color: white;" type="button" class="btn waves-effect"
+                            onclick="downloadOrderTypeCountExcel()">Download Type Count Excel
+            </a>
                 </div>
 
             </div>
@@ -295,6 +298,13 @@
                     $("#reportUrlDownloadExcel").attr("href", "{% url 'invoiceApp:generate_order_time_slot_admin_excel' %}?startDate=" + startDate + "&endDate=" + endDate);
 
 
+        }
+
+        function downloadOrderTypeCountExcel(){
+            var startDate = $('#startDate').val();
+            var endDate = $('#endDate').val();
+            var staff = $('#staff').val();
+            $("#reportUrlDownloadTypeExcel").attr("href", "{% url 'invoiceApp:generate_order_type_count_admin_excel' %}?startDate=" + startDate + "&endDate=" + endDate + "&staff=" + staff);
         }
 
         function sharePDF(id) {
