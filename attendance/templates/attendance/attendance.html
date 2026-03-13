@@ -561,6 +561,9 @@
                             $('#name_status').addClass('validate_data');
                             $('#name_status').html(response.message || 'Login time is closed for today.');
                             $('#name_status').fadeIn().fadeOut(3000);
+                            setTimeout(function () {
+                                location.reload();
+                            }, 1500);
                         }
                         else {
                             $('#name_status').addClass('validate_data');

@@ -1023,6 +1023,7 @@ class OrderEmployeeListForAttendanceAdminBasicJson(BaseDatatableView):
         return json_data
 
 
+@check_group('Order Team')
 @csrf_exempt
 def order_employee_attendance_post_api(request):
     if request.method == 'POST':
@@ -1039,9 +1040,6 @@ def order_employee_attendance_post_api(request):
             formatted_date = datetime.combine(date_part, current_time)
             attend = EmployeeAttendance.objects.select_related().get(employeeID_id=int(loginEmpID),
                                                                      attendanceDate=date_part, isDeleted=False)
-
-
-
 
             format, imgstr = photo.split(';base64,')
             ext = format.split('/')[-1]
