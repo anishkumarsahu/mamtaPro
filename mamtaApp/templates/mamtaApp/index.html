@@ -291,11 +291,6 @@
                                     <span>Manage Login System</span>
                                 </a>
                             </li>
-                            <li {% if request.session.nav == 'atten2' %} class="active" {% endif %}>
-                                <a href="{% url 'attendanceApp:manageEmployee' %}">
-                                    <span>Manage Employees</span>
-                                </a>
-                            </li>
                             <li {% if request.session.nav == 'atten3' %} class="active" {% endif %}>
                                 <a href="{% url 'attendanceApp:attendanceReport' %}">
                                     <span>Attendance Report</span>
