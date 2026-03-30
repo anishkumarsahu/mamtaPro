@@ -30,6 +30,13 @@ today_date = datetime.today().date()
 last_3_month_date = datetime.today().date() - timedelta(days=45)
 
 
+def has_attendance_marker(queryset):
+    return queryset.filter(
+        Q(loginTime__isnull=False) | Q(attendanceStatus__iexact='Absent'),
+        isDeleted=False
+    )
+
+
 class LoginSystemListJson(BaseDatatableView):
     order_columns = ['id', 'systemName', 'location', 'username', 'password', 'datetime', 'action', ]
 
@@ -287,14 +294,16 @@ class EmployeeListForAttendanceAdminJson(BaseDatatableView):
                                                               item.outTime.strftime('%I:%M %p'))
 
             status = 'N/A'
-            if attend.loginTime is None and attend.logoutTime is None:
+            if attend.attendanceStatus == 'Absent':
                 status = 'Absent'
-            if attend.loginTime is None and attend.logoutTime is not None:
+            elif attend.loginTime is None and attend.logoutTime is None:
+                status = 'Absent'
+            if attend.attendanceStatus != 'Absent' and attend.loginTime is None and attend.logoutTime is not None:
                 status = 'Not Login'
-            if attend.loginTime is not None and attend.logoutTime is None:
+            if attend.attendanceStatus != 'Absent' and attend.loginTime is not None and attend.logoutTime is None:
                 status = 'Not Logout'
 
-            if attend.loginTime is not None and attend.logoutTime is not None:
+            if attend.attendanceStatus != 'Absent' and attend.loginTime is not None and attend.logoutTime is not None:
                 if ((datetime.strptime(item.outTime.strftime('%H:%M'), "%H:%M") - datetime.strptime(
                         item.outTime.strftime('%H:%M'), "%H:%M")) >= (
                         datetime.strptime(attend.logoutTime.strftime('%H:%M'), "%H:%M") - datetime.strptime(
@@ -1041,22 +1050,35 @@ def order_employee_attendance_post_api(request):
             attend = EmployeeAttendance.objects.select_related().get(employeeID_id=int(loginEmpID),
                                                                      attendanceDate=date_part, isDeleted=False)
 
-            format, imgstr = photo.split(';base64,')
-            ext = format.split('/')[-1]
-
-            data = ContentFile(base64.b64decode(imgstr), name='{}/temp.'.format(
-                date_part) + ext)  # You can save this as file instance
+            data = None
+            if loginType != 'Absent':
+                format, imgstr = photo.split(';base64,')
+                ext = format.split('/')[-1]
+                data = ContentFile(base64.b64decode(imgstr), name='{}/temp.'.format(
+                    date_part) + ext)
 
             if loginType == 'Login':
+                attend.attendanceStatus = 'Present'
                 attend.loginTime = formatted_date
                 attend.inLocation = loc
                 attend.loginRemark = loginRemark
                 attend.loginPhoto = data
             if loginType == 'Logout':
+                attend.attendanceStatus = 'Present'
                 attend.logoutTime = formatted_date
                 attend.outLocation = loc
                 attend.logoutRemark = loginRemark
                 attend.logoutPhoto = data
+            if loginType == 'Absent':
+                attend.attendanceStatus = 'Absent'
+                attend.loginTime = None
+                attend.logoutTime = None
+                attend.loginRemark = loginRemark
+                attend.logoutRemark = loginRemark
+                attend.inLocation = loc
+                attend.outLocation = loc
+                attend.loginPhoto = None
+                attend.logoutPhoto = None
             attend.save()
 
             return JsonResponse({'response': 'ok', 'LoginType':loginType}, safe=False)
@@ -1088,16 +1110,17 @@ def get_user_attendance_by_date(request, date=None):
         attendance = EmployeeAttendance.objects.get(
                 employeeID_id=int(employee_id),
                 attendanceDate=target_date,
-                loginTime__isnull=False
-
+                isDeleted=False
         )
+        if attendance.loginTime is None and attendance.attendanceStatus != 'Absent':
+            return JsonResponse({'response': 'Todays attendance is needed. Please add.', 'success': False}, safe=False)
         try:
             prev_day = datetime.today().date() - timedelta(days=1)
 
             holiday = True
         
             while holiday:
-                is_holiday = EmployeeAttendance.objects.filter(attendanceDate=prev_day, loginTime__isnull=False, isDeleted=False)
+                is_holiday = has_attendance_marker(EmployeeAttendance.objects.filter(attendanceDate=prev_day))
                 if is_holiday.count() > 0 :
                     holiday = False
                 else:    
@@ -1105,8 +1128,10 @@ def get_user_attendance_by_date(request, date=None):
             prev_attendance = EmployeeAttendance.objects.get(
                 employeeID_id=int(employee_id),
                 attendanceDate=prev_day,
-                loginTime__isnull=False
+                isDeleted=False
             )
+            if prev_attendance.loginTime is None and prev_attendance.attendanceStatus != 'Absent':
+                return JsonResponse({'response': 'Previous day attendance not found. Please add.', 'success': False}, safe=False)
 
 
             return JsonResponse({'response': 'ok', 'success': True}, safe=False)

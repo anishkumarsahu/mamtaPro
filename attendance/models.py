@@ -44,6 +44,7 @@ class Employee(models.Model):
 
 
 class EmployeeAttendance(models.Model):
+    attendanceStatus = models.CharField(max_length=50, blank=True, null=True, default='Present')
     employeeID = models.ForeignKey(Employee, blank=True, null=True)
     attendanceDate = models.DateField(null=True)
     loginTime = models.TimeField(null=True)

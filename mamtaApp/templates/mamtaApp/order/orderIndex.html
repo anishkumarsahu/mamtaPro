@@ -98,14 +98,18 @@
                     </h2>
                 </div>
                 <div class="body" style="min-height: 80px;text-align: center">
-                  <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6 ">
-                      <button {% if prev_attendance.loginTime %} disabled  {% endif %}  style="color: white;width: 50%;border-radius: 4px" type="button" id="login" class="fluid btn btn-link waves-effect btn-success" data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Login', '{{prev_day}}')">Login</button>
+                  <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4 ">
+                      <button {% if prev_attendance.loginTime or prev_attendance.attendanceStatus == 'Absent' %} disabled  {% endif %}  style="color: white;width: 80%;border-radius: 4px" type="button" id="login" class="fluid btn btn-link waves-effect btn-success" data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Login', '{{prev_day}}')">Login</button>
                       <p style="color: #0f9d58;font-weight: bold">In Timing: <span id="in">{% if prev_attendance.loginTime %}{{ prev_attendance.loginTime }}{% else %}N/A{% endif %}</span></p>
                   </div>
-                  <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6 ">
-                       <button {% if not prev_attendance.loginTime %} disabled {% endif %} {% if prev_attendance.logoutTime %} disabled  {% endif %}   style="color: white;width: 50%;border-radius: 4px" type="button" id="logout" class="fluid btn btn-link waves-effect btn-danger"  data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Logout', '{{prev_day}}')">Logout</button>
+                  <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4 ">
+                       <button {% if not prev_attendance.loginTime or prev_attendance.logoutTime or prev_attendance.attendanceStatus == 'Absent' %} disabled {% endif %}   style="color: white;width: 80%;border-radius: 4px" type="button" id="logout" class="fluid btn btn-link waves-effect btn-danger"  data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Logout', '{{prev_day}}')">Logout</button>
                      <p style="color: #fb483a;font-weight: bold">Out Timing: <span id="out">{% if prev_attendance.logoutTime %}{{ prev_attendance.logoutTime }}{% else %}N/A{% endif %}</span></p>
 
+                  </div>
+                  <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4 ">
+                       <button {% if prev_attendance.loginTime or prev_attendance.logoutTime or prev_attendance.attendanceStatus == 'Absent' %} disabled {% endif %} style="color: white;width: 80%;border-radius: 4px" type="button" class="fluid btn btn-link waves-effect btn-warning" data-target="#attendanceModal" data-toggle="modal" onclick="changeStatus('Absent', '{{prev_day}}')">Absent</button>
+                     <p style="color: #ff9800;font-weight: bold">Status: <span>{% if prev_attendance.attendanceStatus == 'Absent' %}Absent{% else %}N/A{% endif %}</span></p>
                   </div>
 
                 </div>
@@ -118,14 +122,18 @@
                     </h2>
                 </div>
                 <div class="body" style="min-height: 80px;text-align: center">
-                  <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6 ">
-                      <button {% if attend.loginTime %} disabled  {% endif %}  style="color: white;width: 50%;border-radius: 4px" type="button" id="login" class="fluid btn btn-link waves-effect btn-success" data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Login', '{{date}}')">Login</button>
+                  <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4 ">
+                      <button {% if attend.loginTime or attend.attendanceStatus == 'Absent' %} disabled  {% endif %}  style="color: white;width: 80%;border-radius: 4px" type="button" id="login" class="fluid btn btn-link waves-effect btn-success" data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Login', '{{date}}')">Login</button>
                       <p style="color: #0f9d58;font-weight: bold">In Timing: <span id="in">{% if attend.loginTime %}{{ attend.loginTime }}{% else %}N/A{% endif %}</span></p>
                   </div>
-                  <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6 ">
-                       <button {% if not attend.loginTime %} disabled {% endif %} {% if attend.logoutTime %} disabled  {% endif %}   style="color: white;width: 50%;border-radius: 4px" type="button" id="logout" class="fluid btn btn-link waves-effect btn-danger"  data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Logout', '{{date}}')">Logout</button>
+                  <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4 ">
+                       <button {% if not attend.loginTime or attend.logoutTime or attend.attendanceStatus == 'Absent' %} disabled {% endif %}   style="color: white;width: 80%;border-radius: 4px" type="button" id="logout" class="fluid btn btn-link waves-effect btn-danger"  data-target="#attendanceModal"  data-toggle="modal" onclick="changeStatus('Logout', '{{date}}')">Logout</button>
                      <p style="color: #fb483a;font-weight: bold">Out Timing: <span id="out">{% if attend.logoutTime %}{{ attend.logoutTime }}{% else %}N/A{% endif %}</span></p>
 
+                  </div>
+                  <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4 ">
+                       <button {% if attend.loginTime or attend.logoutTime or attend.attendanceStatus == 'Absent' %} disabled {% endif %} style="color: white;width: 80%;border-radius: 4px" type="button" class="fluid btn btn-link waves-effect btn-warning" data-target="#attendanceModal" data-toggle="modal" onclick="changeStatus('Absent', '{{date}}')">Absent</button>
+                     <p style="color: #ff9800;font-weight: bold">Status: <span>{% if attend.attendanceStatus == 'Absent' %}Absent{% else %}N/A{% endif %}</span></p>
                   </div>
 
                 </div>
@@ -852,7 +860,7 @@ function getReverseLocation(){
             debugger;
 
 
-            if ( photo === 'NaN') {
+            if (loginType !== 'Absent' && photo === 'NaN') {
                 $('#name_status').addClass('validate_data');
                 $('#name_status').html('Snap is required. ');
                 $('#name_status').fadeIn().fadeOut(2000);

@@ -26,6 +26,13 @@ import urllib.parse
 last_3_month_date = datetime.today().date() - timedelta(days=45)
 
 
+def has_attendance_marker(queryset):
+    return queryset.filter(
+        Q(loginTime__isnull=False) | Q(attendanceStatus__iexact='Absent'),
+        isDeleted=False
+    )
+
+
 def Balance():
     data = urllib.parse.urlencode({'apikey': 'zqc9vE5iO0U-jhurpShYlOIPyuJp1UZH6ZlFux7Kir'})
     data = data.encode('utf-8')
@@ -2228,7 +2235,7 @@ def order_home(request):
     holiday = True
     while holiday:  
                 
-        is_holiday = EmployeeAttendance.objects.filter(attendanceDate=prev_day, loginTime__isnull=False, isDeleted=False)
+        is_holiday = has_attendance_marker(EmployeeAttendance.objects.filter(attendanceDate=prev_day))
         if is_holiday.count() > 0 :
             holiday = False
         else:    
@@ -3016,4 +3023,3 @@ def edit_town_api(request):
             print(e)
             messages.success(request, 'Error. Please try again.')
             return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
-
