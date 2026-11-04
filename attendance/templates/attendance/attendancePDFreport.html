@@ -1,94 +1,68 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>123DACN</title>
-<!--    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.0/css/bootstrap.min.css">-->
+    <title>Attendance report</title>
     <style>
         @page {
             size: A4 landscape;
-            margin: .1cm;
+            margin: 9mm 7mm 13mm;
+            @bottom-left { content: "Attendance report"; font-size: 8px; color: #64748b; }
+            @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8px; color: #64748b; }
         }
-
-        section {
-            columns: 1;
-        }
-
-        .skip {
-            columns: 7;
-        }
-        /* Style the entire table */
-table {
-    width: 100%; /* Make table fill the width of its container */
-    border-collapse: collapse; /* Collapse borders into a single line */
-    border: 1px solid lightgrey; /* Add a border to the table */
-    margin: 20px 0; /* Add some margin around the table */
-}
-
-/* Style table headers */
-th {
-    background-color: #f9f9f9; /* Light grey background for headers */
-    text-align: left; /* Align text to the left */
-    padding: 8px; /* Padding inside the cells */
-    border: 1px solid lightgrey; /* Add border to header cells */
-}
-
-/* Style table cells */
-td {
-    padding: 8px; /* Padding inside the cells */
-    border: 1px solid lightgrey; /* Add border to table cells */
-    text-align: left; /* Align text to the left */
-}
-
-/* Optional: Add hover effect for table rows */
-tr:hover {
-    background-color: #f1f1f1; /* Change background color on hover */
-}
+        body { font-family: sans-serif; color: #1e293b; font-size: 10px; }
+        h1 { font-size: 19px; margin: 0 0 5px; }
+        .metadata { color: #475569; margin: 0 0 12px; }
+        .month { page-break-before: always; }
+        .month:first-of-type { page-break-before: auto; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8px; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px 1px; text-align: center; }
+        th { background: #edf2f7; font-weight: bold; }
+        .name { width: 100px; text-align: left; padding-left: 5px; overflow-wrap: break-word; }
+        .month-title { text-align: left; font-size: 14px; padding: 8px; background: #e2e8f0; }
+        .legend { text-align: left; font-size: 8px; font-weight: normal; padding: 7px; background: white; line-height: 1.6; }
+        .legend span { margin-right: 12px; white-space: nowrap; }
+        .weekday { display: block; font-size: 6px; font-weight: normal; margin-top: 2px; }
+        tbody tr:nth-child(even) .name { background: #f8fafc; }
+        .status-P { background: #ecfdf5; color: #166534; }
+        .status-HD { background: #fff7ed; color: #9a3412; }
+        .status-A { background: #fff1f2; color: #9f1239; }
+        .status-H { background: #eff6ff; color: #1e40af; }
+        .status-NR { background: #f1f5f9; color: #475569; }
+        .total { font-weight: bold; background: #f8fafc; }
     </style>
 </head>
 <body>
-<div class="container">
-    <div class="row">
-        <span style="font-size: 10px;">Generated On: {{ today|date }}</span>
-    </div>
-
-</div>
-
-    <p style="font-size: 10px; margin: 2px;">For {{ Month }}</p>
-    <section>
-        <table class="table table-bordered" style="font-size: 8px;">
+    <h1>Attendance report</h1>
+    <p class="metadata">Selected period: {{ start_date|date:"d M Y" }} - {{ end_date|date:"d M Y" }} &nbsp; | &nbsp; Generated: {{ today|date:"d M Y" }}</p>
+    {% for month in months %}
+    <section class="month">
+        <table>
+            <colgroup><col style="width: 100px">{% for day in month.days %}<col>{% endfor %}<col span="5"></colgroup>
             <thead>
-            <tr>
-                <th scope="col">Name</th>
-                {% for foo in days %}
-                    <th scope="col">{{ forloop.counter }}</th>
-                {% endfor %}
-                <th scope="col">P's</th>
-                <th scope="col">HD's</th>
-                <th scope="col">A's</th>
-                <th scope="col">H's</th>
-            </tr>
-            </thead>
-
-            <tbody>
-            {% for e in data %}
+                <tr><th class="month-title" colspan="{{ month.days|length|add:'6' }}">{{ month.label }}</th></tr>
+                <tr><th class="legend" colspan="{{ month.days|length|add:'6' }}">
+                    <span><b>P</b> Present</span><span><b>HD</b> Half-day</span><span><b>A</b> Absent</span><span><b>H</b> Sunday without login</span><span><b>NR</b> Not recorded for any employee in this group</span>
+                </th></tr>
                 <tr>
-                    <td>{{ e.Name|truncatechars:12 }}</td>
-                    {% for aa in e.attendance %}
-                        <td>{{ aa }}</td>
-                    {% endfor %}
-                    <td>{{ e.P }}</td>
-                    <td>{{ e.HD }}</td>
-                    <td>{{ e.A }}</td>
-                    <td>{{ e.NA }}</td>
+                    <th class="name">Employee</th>
+                    {% for day in month.days %}<th>{{ day.day }}<span class="weekday">{{ day|date:"D" }}</span></th>{% endfor %}
+                    <th>P</th><th>HD</th><th>A</th><th>H</th><th>NR</th>
                 </tr>
-            {% endfor %}
-
+            </thead>
+            <tbody>
+                {% for employee in month.rows %}
+                <tr>
+                    <td class="name">{{ employee.Name }}</td>
+                    {% for status in employee.attendance %}<td class="status-{{ status }}">{{ status }}</td>{% endfor %}
+                    <td class="total">{{ employee.P }}</td><td class="total">{{ employee.HD }}</td><td class="total">{{ employee.A }}</td><td class="total">{{ employee.H }}</td><td class="total">{{ employee.NR }}</td>
+                </tr>
+                {% empty %}<tr><td colspan="{{ month.days|length|add:'6' }}">No employees found.</td></tr>{% endfor %}
             </tbody>
-
         </table>
     </section>
-
+    {% endfor %}
 </body>
 </html>
