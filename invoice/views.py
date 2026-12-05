@@ -1,11 +1,12 @@
 import calendar
 import functools
+from collections import defaultdict
 from datetime import datetime, timedelta, date
 
 from django.contrib import messages
 from django.db.models import Q, Max, Count
-from django.http import JsonResponse, HttpResponseRedirect, HttpResponse
-from django.shortcuts import render
+from django.http import JsonResponse, HttpResponseRedirect, HttpResponse, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
@@ -2747,6 +2748,84 @@ def generate_collection_report_accounts(request):
     html = render_to_string("invoice/CollectionPDFAccounts.html", context)
 
     HTML(string=html).write_pdf(response, stylesheets=[CSS(string='@page { size: A5;  }')])
+    return response
+
+
+@check_group('Both')
+def generate_collection_summary(request):
+    try:
+        company_id = int(request.GET.get('companyID', ''))
+        start = datetime.strptime(request.GET.get('gDate', ''), '%d/%m/%Y')
+        end = start + timedelta(days=1)
+    except (ValueError, OverflowError):
+        return HttpResponseBadRequest('Select a company and a valid date (DD/MM/YYYY).')
+
+    company = get_object_or_404(Company, pk=company_id, isDeleted=False)
+    scope = {'companyID': company, 'isDeleted': False}
+    posted = dict(scope, datetime__gte=start, datetime__lt=end, isAddedInSales=True)
+    cash_collections = CashMoneyCollection.objects.filter(**posted)
+    collections = MoneyCollection.objects.filter(**posted)
+    supplies = SupplierCollection.objects.filter(
+        Q(approvedOn__gte=start, approvedOn__lt=end)
+        | Q(approvedOn__isnull=True, datetime__gte=start, datetime__lt=end),
+        isApproved=True,
+        isCancelled=False,
+        **scope
+    )
+
+    segments = {
+        'CC': cash_collections,
+        'Collection': collections,
+        'Supply Bank': supplies.filter(paymentMode__in=['Bank Transfer', 'UPI']),
+        'Supply Cash': supplies.filter(paymentMode='Cash'),
+    }
+    parties = defaultdict(lambda: defaultdict(list))
+    for segment, transactions in segments.items():
+        transactions = transactions.exclude(datetime__lt=last_3_month_date).order_by('datetime', 'pk')
+        for buyer_id, name, amount in transactions.values_list('buyerID_id', 'buyerID__name', 'amount'):
+            parties[buyer_id, name or 'Unknown party'][segment].append(amount)
+
+    widths = dict.fromkeys(segments, 1)
+    counts = {
+        segment: max((len(entries.get(segment, ())) for entries in parties.values()), default=0)
+        for segment in segments
+    }
+    # Share the printable width across categories before continuing on another row.
+    spare_columns = 8 - len(widths)
+    while spare_columns:
+        segment = min(
+            (name for name, width in widths.items() if width < counts[name]),
+            key=widths.get,
+            default=None,
+        )
+        if segment is None:
+            break
+        widths[segment] += 1
+        spare_columns -= 1
+
+    rows = []
+    ordered_parties = sorted(parties, key=lambda party: (party[1].casefold(), party[0] or 0))
+    for party in ordered_parties:
+        payments = [(parties[party][segment], width) for segment, width in widths.items()]
+        row_count = max((len(amounts) + width - 1) // width for amounts, width in payments)
+        for row_number in range(row_count):
+            cells = []
+            for amounts, width in payments:
+                offset = row_number * width
+                batch = amounts[offset:offset + width]
+                cells.extend(batch + [None] * (width - len(batch)))
+            rows.append((party[1], cells))
+
+    html = render_to_string('invoice/collection_summary_pdf.html', {
+        'company': company.name,
+        'date': start.date(),
+        'headings': list(widths.items()),
+        'rows': rows,
+        'compact': sum(widths.values()) >= 7,
+    })
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="collection-summary-{}.pdf"'.format(start.date())
+    HTML(string=html).write_pdf(response)
     return response
 
 

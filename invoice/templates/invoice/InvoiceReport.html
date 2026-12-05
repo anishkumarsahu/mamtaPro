@@ -104,6 +104,12 @@
                     >Monthly Report(SA)
                     </a>
                 </div>
+            <div class="col-md-2 col-sm-6 col-xs-6" style="padding: 2px">
+                    <a id="reportUrlCollectionSummary" href="{% url 'invoiceApp:generate_collection_summary' %}"
+                       class="btn waves-effect" style="background-color: #35626f; color: white;">
+                        Collection Summary
+                    </a>
+                </div>
         </div>
             <hr>
             <div class="row clearfix" style="margin-top: 5px;">
@@ -1844,6 +1850,8 @@
             $("#reportUrlOrder").attr("href", "{% url 'invoiceApp:generate_order_report_admin' %}?companyID=" + comp + '&gDate=' + gDate);
             $("#reportUrlMonthly").attr("href", "{% url 'invoiceApp:generate_monthly_report_admin' %}?companyID=" + comp + '&gDate=' + gDate);
             $("#reportUrlMonthlySA").attr("href", "{% url 'invoiceApp:generate_monthly_report_staff_advance_admin' %}?companyID=" + comp + '&gDate=' + gDate);
+            $("#reportUrlCollectionSummary").attr("href", "{% url 'invoiceApp:generate_collection_summary' %}?" +
+                $.param({companyID: comp, gDate: gDate}));
 
         }
 
