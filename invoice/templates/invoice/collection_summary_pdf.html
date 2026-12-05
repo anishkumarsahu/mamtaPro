@@ -12,9 +12,11 @@
         table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 9px Arial, sans-serif; }
         tbody tr:nth-child(even) { background-color: #dddddd; }
         tr { break-inside: avoid; }
-        th, td { border: 1px solid #dddddd; padding: 5px; vertical-align: top; }
+        th, td { border: 1px solid #777; padding: 5px; vertical-align: top; }
         .party-column { width: 22%; }
         .compact .party-column { width: 19%; }
+        .total-column { width: 12%; }
+        .party-total { font-weight: bold; }
         th:first-child { text-align: left; overflow-wrap: break-word; }
         td { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
         .compact td { padding: 5px 1px; }
@@ -29,19 +31,22 @@
         <table{% if compact %} class="compact"{% endif %}>
             <colgroup><col class="party-column"></colgroup>
             {% for heading, span in headings %}<colgroup span="{{ span }}"></colgroup>{% endfor %}
+            <colgroup><col class="total-column"></colgroup>
             <thead>
                 <tr>
                     <th scope="col">Party name</th>
                     {% for heading, span in headings %}
                         <th scope="colgroup" colspan="{{ span }}">{{ heading }}</th>
                     {% endfor %}
+                    <th scope="col">Party Total</th>
                 </tr>
             </thead>
             <tbody>
-                {% for party, payments in rows %}
+                {% for party, payments, total in rows %}
                     <tr>
                         <th scope="row">{{ party }}</th>
                         {% for amount in payments %}<td>{{ amount|floatformat:2 }}</td>{% endfor %}
+                        <td class="party-total">{{ total|floatformat:2 }}</td>
                     </tr>
                 {% endfor %}
             </tbody>

@@ -2,6 +2,7 @@ import calendar
 import functools
 from collections import defaultdict
 from datetime import datetime, timedelta, date
+from decimal import Decimal
 
 from django.contrib import messages
 from django.db.models import Q, Max, Count
@@ -2807,6 +2808,7 @@ def generate_collection_summary(request):
     ordered_parties = sorted(parties, key=lambda party: (party[1].casefold(), party[0] or 0))
     for party in ordered_parties:
         payments = [(parties[party][segment], width) for segment, width in widths.items()]
+        party_total = sum(Decimal(str(amount)) for amounts, _ in payments for amount in amounts)
         row_count = max((len(amounts) + width - 1) // width for amounts, width in payments)
         for row_number in range(row_count):
             cells = []
@@ -2814,7 +2816,7 @@ def generate_collection_summary(request):
                 offset = row_number * width
                 batch = amounts[offset:offset + width]
                 cells.extend(batch + [None] * (width - len(batch)))
-            rows.append((party[1], cells))
+            rows.append((party[1], cells, party_total if row_number == 0 else None))
 
     html = render_to_string('invoice/collection_summary_pdf.html', {
         'company': company.name,
